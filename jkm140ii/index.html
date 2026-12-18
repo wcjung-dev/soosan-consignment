@@ -4,99 +4,144 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#161a20">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>JKM_140-II 4파트 합본 3D 뷰어</title>
 <style>
+  *{box-sizing:border-box}
   html,body{margin:0;height:100%;background:#161a20;color:#e6e9ee;font-family:'Pretendard','Segoe UI',system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%}
-  #app{position:fixed;inset:0}
-  canvas{display:block;touch-action:none}
-  #panel{position:fixed;top:0;left:0;bottom:0;width:300px;background:rgba(20,24,30,.92);backdrop-filter:blur(6px);border-right:1px solid #2a323d;padding:14px 14px 18px;overflow-y:auto;box-sizing:border-box;font-size:13px;z-index:20}
+  #app{position:fixed;inset:0;height:100dvh}
+  canvas{display:block;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  #panel{position:fixed;top:0;left:0;bottom:0;width:300px;background:rgba(20,24,30,.92);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border-right:1px solid #2a323d;overflow:hidden;display:flex;flex-direction:column;font-size:13px;z-index:5}
+  #panelBody{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:14px 14px 18px}
+  .sheet-head{display:none}
   #panel h1{font-size:15px;margin:0 0 2px;letter-spacing:.2px}
   #panel .sub{color:#8b96a5;font-size:11.5px;margin-bottom:10px}
   .views{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0 12px}
-  .views button,.toggles button{background:#242c37;color:#dfe5ec;border:1px solid #34404e;border-radius:6px;padding:6px 4px;font-size:12px;cursor:pointer}
+  .views button,.toggles button{background:#242c37;color:#dfe5ec;border:1px solid #34404e;border-radius:6px;padding:6px 4px;font-size:12px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;font-family:inherit;line-height:1.25;white-space:nowrap}
   .views button:hover,.toggles button:hover{background:#2f3a48}
-  .views button.active,.toggles button.on,.vbar button.active{background:#2b4f7a;border-color:#4d7fb5}
   .toggles{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}
-  label.row{display:flex;align-items:center;gap:7px;padding:3px 2px;cursor:pointer;border-radius:4px}
+  .toggles button.on{background:#2b4f7a;border-color:#4d7fb5}
+  label.row{display:flex;align-items:center;gap:7px;padding:3px 2px;cursor:pointer;border-radius:4px;min-width:0}
   label.row:hover{background:#222a34}
-  .sw{width:11px;height:11px;border-radius:2px;display:inline-block;border:1px solid rgba(255,255,255,.25)}
+  label.row span{overflow-wrap:anywhere;word-break:break-word;min-width:0}
+  label.row input[type=checkbox]{flex:none}
+  .sw{width:11px;height:11px;border-radius:2px;display:inline-block;border:1px solid rgba(255,255,255,.25);flex:none}
   .grp{margin-top:8px;border-top:1px solid #28313d;padding-top:6px}
-  .grp>div.h{font-weight:600;color:#cfd8e3;margin-bottom:3px;display:flex;justify-content:space-between;align-items:center}
-  .grp .h small{color:#7f8b9a;font-weight:400}
+  .grp>div.h{font-weight:600;color:#cfd8e3;margin-bottom:3px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+  .grp .h small{color:#7f8b9a;font-weight:400;flex:none;margin-left:auto}
   details{margin:4px 0 0 4px}
   details summary{cursor:pointer;color:#9fb0c3;font-size:12px;padding:2px 0}
   #sliderRow{display:flex;align-items:center;gap:8px;margin:6px 0 4px;font-size:12px;color:#9fb0c3}
   #sliderRow input[type=range]{flex:1}
   input[type=range]{width:100%}
-  #hint{position:fixed;right:12px;bottom:10px;font-size:12px;color:#a7b3c2;background:rgba(20,24,30,.8);padding:6px 10px;border-radius:6px;border:1px solid #2a323d;z-index:5}
-  #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:15px;color:#cfd8e3;background:#161a20;z-index:40}
+  #hint{position:fixed;right:12px;bottom:10px;font-size:12px;color:#a7b3c2;background:rgba(20,24,30,.8);padding:6px 10px;border-radius:6px;border:1px solid #2a323d}
+  #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:15px;color:#cfd8e3;background:#161a20;z-index:10;padding:20px;text-align:center}
   .small{font-size:11px;color:#7f8b9a;margin-top:10px;line-height:1.5}
-  .only-mobile{display:none}
-  /* 모바일 전용 플로팅 바·메뉴 토글 (데스크톱에서는 숨김) */
-  #viewbar{display:none}
-  .sheet-handle{display:none}
-  @media (max-width: 768px), (max-height: 480px){
-    :root{--safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px)}
+  .only-mob{display:none}
+
+  /* ── 모바일 (세로 <=768px 또는 가로 저높이): 캔버스 전체 화면 + 접이식 하단 시트 ── */
+  @media (max-width:768px), (orientation:landscape) and (max-height:500px) and (max-width:950px){
+    #panel{
+      top:auto;left:0;right:0;bottom:0;width:auto;
+      height:min(58dvh, 560px);
+      max-height:58dvh;
+      border-right:0;border-top:1px solid #2a323d;
+      border-radius:16px 16px 0 0;
+      box-shadow:0 -10px 28px rgba(0,0,0,.5);
+      transform:translateY(calc(100% - 56px));
+      transition:transform .26s ease;
+      will-change:transform;
+      background:rgba(20,24,30,.96);
+    }
+    #panel.open{transform:translateY(0)}
+    .sheet-head{
+      display:flex;align-items:center;gap:10px;flex:none;
+      width:100%;height:56px;padding:8px 14px 0;
+      background:transparent;border:0;color:#e6e9ee;font-family:inherit;
+      cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+      position:relative;text-align:left;
+    }
+    .sheet-head::before{
+      content:"";position:absolute;top:7px;left:50%;transform:translateX(-50%);
+      width:40px;height:4px;border-radius:2px;background:#4a5666;
+    }
+    .sheet-head .sh-title{flex:1;min-width:0;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .sheet-head .sh-btn{
+      flex:none;display:inline-flex;align-items:center;gap:4px;
+      background:#2b4f7a;border:1px solid #4d7fb5;color:#fff;
+      border-radius:999px;padding:7px 13px;font-size:12.5px;font-weight:600;line-height:1;
+    }
+    #panelBody{padding:2px 14px calc(20px + env(safe-area-inset-bottom, 0px))}
+    #panel h1{display:none}
+    #panel .sub{margin-bottom:8px}
+    .views{grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 10px}
+    .views button,.toggles button{min-height:44px;font-size:13.5px;padding:8px 6px;border-radius:8px}
+    .views button:active,.toggles button:active{background:#33445a}
+    .toggles{gap:8px;margin-bottom:10px}
+    label.row{min-height:44px;padding:8px 4px;gap:10px;font-size:13.5px}
+    label.row input[type=checkbox]{width:20px;height:20px;accent-color:#3b82f6}
+    .sw{width:14px;height:14px}
+    .grp{margin-top:6px;padding-top:6px}
+    .grp>div.h{font-size:13.5px;line-height:1.35}
+    details{margin:2px 0 0 4px}
+    details summary{min-height:40px;display:flex;align-items:center;font-size:13px}
+    .grp details label.row{min-height:38px;padding:4px 4px;font-size:12.5px}
+    #sliderRow{min-height:44px;margin:2px 0 6px;font-size:13px;gap:10px}
+    #sliderRow input[type=range]{height:28px;accent-color:#4d7fb5}
+    input[type=range]{accent-color:#4d7fb5}
     #hint{display:none}
-    .only-desktop{display:none}
-    .only-mobile{display:inline}
-    #viewbar{display:flex;position:fixed;top:calc(8px + var(--safe-t));left:8px;right:8px;z-index:30;gap:6px;align-items:center;justify-content:space-between;pointer-events:none}
-    #viewbar .vbar{flex:0 1 auto;min-width:0;display:flex;gap:5px;align-items:center;overflow-x:auto;scrollbar-width:none;pointer-events:auto;background:rgba(20,24,30,.8);backdrop-filter:blur(6px);border:1px solid #2a323d;border-radius:20px;padding:4px 6px;box-sizing:border-box}
-    #viewbar .vbar::-webkit-scrollbar{display:none}
-    .vbar button{flex:0 0 auto;background:#242c37;color:#dfe5ec;border:1px solid #34404e;border-radius:14px;padding:6px 9px;font-size:11.5px;line-height:1.2;white-space:nowrap;cursor:pointer}
-    .vbar button:active{background:#2f3a48}
-    #menuBtn{pointer-events:auto;flex:0 0 auto;display:flex;align-items:center;gap:4px;height:36px;padding:0 12px;background:rgba(43,79,122,.95);color:#fff;border:1px solid #4d7fb5;border-radius:18px;font-size:12.5px;font-weight:600;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.4)}
-    #menuBtn.open{background:rgba(36,44,55,.95);border-color:#34404e}
-    #panel{top:auto;left:0;right:0;bottom:0;width:auto;max-height:70vh;max-height:70dvh;border-right:none;border-top:1px solid #2a323d;border-radius:16px 16px 0 0;padding:8px 14px calc(18px + var(--safe-b));transform:translateY(110%);visibility:hidden;transition:transform .26s ease,visibility 0s linear .26s;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;box-shadow:0 -8px 24px rgba(0,0,0,.45);z-index:25}
-    #panel.open{transform:translateY(0);visibility:visible;transition:transform .26s ease}
-    .sheet-handle{display:block;width:40px;height:4px;border-radius:2px;background:#3a4654;margin:0 auto 8px}
-    .views button,.toggles button{padding:9px 4px;font-size:12.5px}
-    label.row{padding:6px 2px}
-    #panel h1{font-size:14px}
+    .only-desk{display:none}
+    .only-mob{display:inline}
+    .small{margin-top:12px;padding-bottom:2px}
+  }
+  @media (orientation:landscape) and (max-height:500px) and (max-width:950px){
+    /* 가로 모드: 시트 높이를 낮춰 모델 가시 영역(절반) 확보 */
+    #panel{height:min(50dvh, 200px);max-height:50dvh}
   }
 </style>
 </head>
 <body>
 <div id="app"></div>
 <div id="loading">3D 모델 불러오는 중…</div>
-<div id="viewbar">
-  <div class="vbar" role="group" aria-label="시점 프리셋">
-    <button type="button" data-view="iso">등각</button>
-    <button type="button" data-view="front">정면</button>
-    <button type="button" data-view="right">우측</button>
-    <button type="button" data-view="top">상면</button>
-    <button type="button" id="quickReset" aria-label="전체 보기 초기화">⟲</button>
-  </div>
-  <button type="button" id="menuBtn" aria-controls="panel" aria-expanded="false" aria-label="메뉴 열기">☰ 메뉴</button>
-</div>
 <div id="panel">
-  <div class="sheet-handle"></div>
-  <h1>JKM_140-II 합본 3D 뷰어</h1>
-  <div class="sub">투 실린더 크러셔 0.6급 · 4파트 합본 (260 솔리드)</div>
-  <div class="views">
-    <button type="button" data-view="iso">등각</button>
-    <button type="button" data-view="front">정면</button>
-    <button type="button" data-view="right">우측</button>
-    <button type="button" data-view="top">상면</button>
-    <button type="button" data-view="bottom">하면</button>
-    <button type="button" data-view="iso2">후면등각</button>
+  <button type="button" class="sheet-head" id="sheetToggle" aria-controls="panelBody" aria-expanded="false" aria-label="컨트롤 패널 열기 또는 접기">
+    <span class="sh-title">JKM_140-II 3D 뷰어</span>
+    <span class="sh-btn" id="sheetToggleLabel">컨트롤 ▲</span>
+  </button>
+  <div id="panelBody">
+    <h1>JKM_140-II 합본 3D 뷰어</h1>
+    <div class="sub">투 실린더 크러셔 0.6급 · 4파트 합본 (260 솔리드)</div>
+    <div class="views">
+      <button data-view="iso">등각</button>
+      <button data-view="front">정면</button>
+      <button data-view="right">우측</button>
+      <button data-view="top">상면</button>
+      <button data-view="bottom">하면</button>
+      <button data-view="iso2">후면등각</button>
+    </div>
+    <div class="toggles">
+      <button id="btnWire">와이어프레임</button>
+      <button id="btnClip">단면 절단</button>
+      <button id="btnXray">반투명</button>
+      <button id="btnReset">전체 보기</button>
+    </div>
+    <div id="sliderRow" style="display:none">
+      <span id="clipLabel">단면 Y</span>
+      <input type="range" id="clipSlider" min="0" max="100" value="50">
+    </div>
+    <div class="toggles">
+      <button id="btnAxis">축 표시</button>
+      <button id="btnEdges">외곽선</button>
+    </div>
+    <div id="tree"></div>
+    <div class="small">
+      <span class="only-desk">좌드래그 회전 · 우드래그 이동 · 휠 확대 · 더블클릭 초기화</span>
+      <span class="only-mob">한 손가락 회전 · 두 손가락 확대/이동 · 두 번 탭 초기화</span><br>
+      파트 체크박스로 그룹/파트 표시 전환
+      <span class="only-mob"><br>SolidCraft 합본 · 좌표계 X 전면좌우 / Y 두께 / Z 상방 (mm)</span>
+    </div>
   </div>
-  <div class="toggles">
-    <button type="button" id="btnWire">와이어프레임</button>
-    <button type="button" id="btnClip">단면 절단</button>
-    <button type="button" id="btnXray">반투명</button>
-    <button type="button" id="btnReset">전체 보기</button>
-  </div>
-  <div id="sliderRow" style="display:none">
-    <span id="clipLabel">단면 Y</span>
-    <input type="range" id="clipSlider" min="0" max="100" value="50">
-  </div>
-  <div class="toggles">
-    <button type="button" id="btnAxis">축 표시</button>
-    <button type="button" id="btnEdges">외곽선</button>
-  </div>
-  <div id="tree"></div>
-  <div class="small"><span class="only-desktop">좌드래그 회전 · 우드래그 이동 · 휠 확대 · 더블클릭 초기화<br>파트 체크박스로 그룹/파트 표시 전환</span><span class="only-mobile">한 손가락 드래그 회전 · 두 손가락 이동/핀치 확대<br>파트 체크박스로 그룹/파트 표시 전환</span></div>
 </div>
 <div id="hint">SolidCraft 합본 · 좌표계 X 전면좌우 / Y 두께 / Z 상방 (mm)</div>
 
@@ -112,17 +157,27 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const PANEL_W=300;
-const MOBILE_MQ=window.matchMedia('(max-width: 768px), (max-height: 480px)');
-const isMobile=()=>MOBILE_MQ.matches;
-
 const app=document.getElementById('app');
+const panel=document.getElementById('panel');
+const sheetToggle=document.getElementById('sheetToggle');
+const sheetToggleLabel=document.getElementById('sheetToggleLabel');
+const mqMobile=window.matchMedia('(max-width: 768px), (orientation: landscape) and (max-height: 500px) and (max-width: 950px)');
+const isMobile=()=>mqMobile.matches;
+
+// ── 접이식 하단 시트 (모바일) ──
+function setSheet(open){
+  panel.classList.toggle('open', !!open);
+  sheetToggle.setAttribute('aria-expanded', open?'true':'false');
+  if(sheetToggleLabel) sheetToggleLabel.textContent = open ? '접기 ▼' : '컨트롤 ▲';
+  updateViewOffset();
+}
+sheetToggle.addEventListener('click', ()=>{ if(isMobile()) setSheet(!panel.classList.contains('open')); });
+
 const renderer=new THREE.WebGLRenderer({antialias:true, preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.localClippingEnabled=true;
-renderer.domElement.style.position='absolute';
-renderer.domElement.style.top='0';
-renderer.domElement.style.left=(isMobile()?0:PANEL_W)+'px';
-renderer.domElement.style.touchAction='none';
 app.appendChild(renderer.domElement);
+renderer.domElement.style.position='absolute'; renderer.domElement.style.top='0'; renderer.domElement.style.left='0';
 
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x161a20);
@@ -134,30 +189,59 @@ const dl3=new THREE.DirectionalLight(0xffffff,0.5); dl3.position.set(500,1600,60
 const camera=new THREE.PerspectiveCamera(38, 1, 1, 200000);
 const controls=new OrbitControls(camera, renderer.domElement);
 controls.enableDamping=true; controls.dampingFactor=0.08;
-
-// 3D 뷰포트 크기: 데스크톱은 좌측 패널(300px)을 제외한 영역, 모바일은 화면 전체를 채운다.
-function applyLayout(){
-  const w=isMobile()? innerWidth : Math.max(innerWidth-PANEL_W, 200);
-  const h=innerHeight;
-  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-  renderer.setSize(w,h);
-  renderer.domElement.style.left=(isMobile()?0:PANEL_W)+'px';
-  camera.aspect=w/h;
-  camera.updateProjectionMatrix();
-  window.__viewport={w,h,left:isMobile()?0:PANEL_W};
-}
-applyLayout();
+controls.enableZoom=true; controls.enablePan=true; controls.enableRotate=true;
+controls.touches={ONE:THREE.TOUCH.ROTATE, TWO:THREE.TOUCH.DOLLY_PAN};
 
 const clipPlane=new THREE.Plane(new THREE.Vector3(0,0,-1), 1e9);
 let clipOn=false;
 let wireOn=false, xrayOn=false, edgesOn=false, axisOn=false;
 
 let root=null; const meshes=[]; let bbox=null, center=new THREE.Vector3(), radius=1000;
-const fitPoints=[]; // 메쉬별 외곽 박스 꼭짓점(월드 좌표) — 화면 비율에 맞는 카메라 거리 계산용
+let boxCorners=[];
 const originalMats=new Map();
-let currentView='iso', userMoved=false;
-const DEFAULT_VIEW=param('view')||'iso';
+let currentView='iso';
 
+// ── 캔버스 레이아웃: 데스크톱은 좌측 패널(300px) 옆, 모바일은 전체 화면 ──
+let lastAspect=0;
+// 모바일 시트가 열려 있을 때: 모델이 위쪽 가시 영역(시트 위) 중앙에 오도록 뷰 오프셋 적용
+function updateViewOffset(){
+  if(!isMobile() || !panel.classList.contains('open')){
+    if(camera.view && camera.view.enabled) camera.clearViewOffset();
+    if(camera.zoom !== 1) camera.zoom = 1;
+  } else {
+    const w=app.clientWidth||window.innerWidth;
+    const h=app.clientHeight||window.innerHeight;
+    const sheetH=panel.getBoundingClientRect().height;
+    const shift=Math.max(0, Math.min(sheetH/2, h/2));
+    camera.setViewOffset(w, h, 0, shift, w, h);
+    camera.zoom = (w > h) ? 0.55 : 0.9;   // 시트 위 가시 영역에 모델 전체가 들어오도록 축소
+  }
+  camera.updateProjectionMatrix();
+}
+function layout(){
+  const w=app.clientWidth||window.innerWidth;
+  const h=app.clientHeight||window.innerHeight;
+  const mobile=isMobile();
+  const cw=Math.max(1, mobile ? w : w-PANEL_W);
+  const ch=Math.max(1, h);
+  renderer.setSize(cw, ch);
+  renderer.domElement.style.left=(mobile?0:PANEL_W)+'px';
+  renderer.domElement.style.top='0';
+  camera.aspect=cw/ch;
+  updateViewOffset();
+  if(lastAspect && bbox && Math.abs(camera.aspect-lastAspect)/lastAspect>0.18){
+    refit();
+  }
+  lastAspect=camera.aspect;
+}
+layout();
+setSheet(false);
+addEventListener('resize', layout);
+addEventListener('orientationchange', ()=>{ setTimeout(()=>{ layout(); refit(); }, 180); });
+if(window.visualViewport) window.visualViewport.addEventListener('resize', layout);
+mqMobile.addEventListener('change', ()=>{ layout(); if(!isMobile()) setSheet(false); });
+
+// ── 모델 로드 ──
 new GLTFLoader().load('JKM140II_final_web.glb', (gltf)=>{
   root=gltf.scene;
   // trimesh GLB carries design coordinates (mm): X right, Y thickness, Z up.
@@ -168,21 +252,19 @@ new GLTFLoader().load('JKM140II_final_web.glb', (gltf)=>{
   scene.add(root);
   const box=new THREE.Box3().setFromObject(root);
   bbox=box; box.getCenter(center); radius=box.getSize(new THREE.Vector3()).length()/2;
+  boxCorners=[];
+  for(const x of [box.min.x, box.max.x]) for(const y of [box.min.y, box.max.y]) for(const z of [box.min.z, box.max.z]){
+    boxCorners.push(new THREE.Vector3(x,y,z));
+  }
 
   root.traverse(o=>{
     if(o.isMesh){
       o.material.side=THREE.DoubleSide;
       meshes.push(o); originalMats.set(o, o.material);
-      o.geometry.computeBoundingBox();
-      const gb=o.geometry.boundingBox, p=new THREE.Vector3();
-      for(let i=0;i<8;i++){
-        p.set(i&1?gb.max.x:gb.min.x, i&2?gb.max.y:gb.min.y, i&4?gb.max.z:gb.min.z).applyMatrix4(o.matrixWorld);
-        fitPoints.push(p.clone());
-      }
     }
   });
   buildTree();
-  setView(DEFAULT_VIEW);
+  setView(param('view')||'iso');
   document.getElementById('loading').style.display='none';
   window.__viewerReady=true;
   window.__viewerInfo={meshes:meshes.length, center:center.toArray(), radius:radius};
@@ -223,6 +305,7 @@ function buildTree(){
     const h=document.createElement('div'); h.className='h';
     const lab=document.createElement('label'); lab.className='row';
     const cb=document.createElement('input'); cb.type='checkbox'; cb.checked=true;
+    cb.dataset.group=g;
     cb.onchange=()=>{ items.forEach(o=>o.visible=cb.checked); };
     lab.appendChild(cb);
     const sw=document.createElement('span'); sw.className='sw';
@@ -248,7 +331,15 @@ function buildTree(){
   });
 }
 
-const dirs={
+const VIEWS={
+  iso:   [1,-1.2,0.75],
+  iso2:  [-1,1.2,0.75],
+  front: [0,-1,0.0001],
+  right: [1,0,0.0001],
+  top:   [0,0,1],
+  bottom:[0,0,-1],
+};
+const VIEW_DIRS={
   iso:   new THREE.Vector3(1.0,0.55,1.25),
   iso2:  new THREE.Vector3(-1.0,0.55,-1.25),
   front: new THREE.Vector3(0,0,1),      // camera at +Z(gltf) = design front (-Y)
@@ -257,59 +348,68 @@ const dirs={
   bottom:new THREE.Vector3(0,-1,0.0001),
 };
 
-// 현재 화면 비율(세로 모바일 포함)에 맞춰 모델이 잘리지 않는 최소 카메라 거리 계산
+// 카메라 거리: 와이드 화면은 기존 프레이밍 유지, 세로 화면은 모델 바운딩박스가
+// 가로·세로 시야 안에 들어오도록 해당 방향의 투영 크기로 거리 계산
 function fitDistance(dir){
-  const zAxis=dir.clone().normalize();
-  let xAxis=new THREE.Vector3().crossVectors(new THREE.Vector3(0,1,0), zAxis);
-  if(xAxis.lengthSq()<1e-8) xAxis.set(1,0,0);
-  xAxis.normalize();
-  const yAxis=new THREE.Vector3().crossVectors(zAxis, xAxis).normalize();
-  const tanV=Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
-  const tanH=tanV*camera.aspect;
-  let dist=0;
+  const vFov=THREE.MathUtils.degToRad(camera.fov);
+  const base=radius/Math.tan(vFov/2)*0.82;
+  if(camera.aspect>=1) return base;
+  const hFov=2*Math.atan(Math.tan(vFov/2)*camera.aspect);
+  const up=new THREE.Vector3(0,1,0);
+  const right=(Math.abs(dir.y)>0.99) ? new THREE.Vector3(1,0,0) : new THREE.Vector3().crossVectors(up, dir).normalize();
+  const camUp=new THREE.Vector3().crossVectors(dir, right).normalize();
+  let need=0;
   const p=new THREE.Vector3();
-  for(const pt of fitPoints){
-    p.copy(pt).sub(center);
-    const x=Math.abs(p.dot(xAxis)), y=Math.abs(p.dot(yAxis)), z=p.dot(zAxis);
-    dist=Math.max(dist, z + x/tanH, z + y/tanV);
+  for(const c of boxCorners){
+    p.copy(c).sub(center);
+    const z=p.dot(dir), x=Math.abs(p.dot(right)), y=Math.abs(p.dot(camUp));
+    need=Math.max(need, z + x/Math.tan(hFov/2), z + y/Math.tan(vFov/2));
   }
-  return dist*1.12;
+  return need*0.94;
 }
 
 function setView(name){
   if(!bbox) return;
-  currentView=dirs[name]?name:'iso';
-  const d=dirs[currentView].clone().normalize();
+  currentView=VIEW_DIRS[name]?name:'iso';
+  const d=VIEW_DIRS[currentView].clone().normalize();
   const dist=fitDistance(d);
-  camera.position.copy(center).add(d.clone().multiplyScalar(dist));
-  camera.near=dist/100; camera.far=dist*100; camera.updateProjectionMatrix();
+  camera.position.copy(center).add(d.multiplyScalar(dist));
+  camera.near=Math.max(0.01, dist/100); camera.far=dist*100; camera.updateProjectionMatrix();
   controls.target.copy(center); controls.update();
-  userMoved=false;
-  document.querySelectorAll('button[data-view]').forEach(b=>b.classList.toggle('active', b.dataset.view===currentView));
 }
-controls.addEventListener('start', ()=>{ userMoved=true; });
 
-document.querySelectorAll('button[data-view]').forEach(b=>b.onclick=()=>{
+// 화면 회전/크기 변경 시 현재 회전 방향은 유지한 채 거리만 다시 맞춤
+function refit(){
+  if(!bbox) return;
+  const dir=camera.position.clone().sub(controls.target);
+  if(dir.lengthSq()<1e-9) return;
+  dir.normalize();
+  const dist=fitDistance(dir);
+  camera.position.copy(controls.target).add(dir.multiplyScalar(dist));
+  camera.near=Math.max(0.01, dist/100); camera.far=dist*100; camera.updateProjectionMatrix();
+  controls.update();
+}
+
+document.querySelectorAll('.views button').forEach(b=>b.onclick=()=>{
   setView(b.dataset.view);
-  if(isMobile() && panel.classList.contains('open')) setMenu(false);
+  if(isMobile()) setSheet(false);   // 시점 선택 후 시트를 접어 모델을 바로 보여줌
 });
-document.getElementById('quickReset').onclick=()=>{
-  setView(DEFAULT_VIEW);
-  if(isMobile() && panel.classList.contains('open')) setMenu(false);
+document.getElementById('btnReset').onclick=()=>{
+  setView(param('view')||'iso');
+  if(isMobile()) setSheet(false);
 };
-document.getElementById('btnReset').onclick=()=>{ setView(DEFAULT_VIEW); };
 
 document.getElementById('btnWire').onclick=(e)=>{
-  wireOn=!wireOn; e.currentTarget.classList.toggle('on',wireOn);
+  wireOn=!wireOn; e.target.classList.toggle('on',wireOn);
   meshes.forEach(o=>{ o.material.wireframe=wireOn; });
 };
 document.getElementById('btnXray').onclick=(e)=>{
-  xrayOn=!xrayOn; e.currentTarget.classList.toggle('on',xrayOn);
+  xrayOn=!xrayOn; e.target.classList.toggle('on',xrayOn);
   meshes.forEach(o=>{ o.material.transparent=xrayOn; o.material.opacity=xrayOn?0.25:1.0; o.material.depthWrite=!xrayOn; o.material.needsUpdate=true; });
 };
 const sliderRow=document.getElementById('sliderRow'), slider=document.getElementById('clipSlider');
 document.getElementById('btnClip').onclick=(e)=>{
-  clipOn=!clipOn; e.currentTarget.classList.toggle('on',clipOn);
+  clipOn=!clipOn; e.target.classList.toggle('on',clipOn);
   sliderRow.style.display=clipOn?'flex':'none';
   applyClip();
 };
@@ -326,12 +426,12 @@ function applyClip(){
 // axis helper
 let axes=null;
 document.getElementById('btnAxis').onclick=(e)=>{
-  axisOn=!axisOn; e.currentTarget.classList.toggle('on',axisOn);
+  axisOn=!axisOn; e.target.classList.toggle('on',axisOn);
   if(axisOn&&!axes){ axes=new THREE.AxesHelper(0.5*radius); scene.add(axes); }
   if(axes) axes.visible=axisOn;
 };
 document.getElementById('btnEdges').onclick=(e)=>{
-  edgesOn=!edgesOn; e.currentTarget.classList.toggle('on',edgesOn);
+  edgesOn=!edgesOn; e.target.classList.toggle('on',edgesOn);
   meshes.forEach(o=>{
     if(edgesOn && !o.userData.edges){
       const eg=new THREE.EdgesGeometry(o.geometry, 28);
@@ -341,29 +441,40 @@ document.getElementById('btnEdges').onclick=(e)=>{
   });
 };
 
-// 모바일 메뉴(바텀시트) 토글 — 모바일에서는 기본 접힘 상태
-const panel=document.getElementById('panel');
-const menuBtn=document.getElementById('menuBtn');
-function setMenu(open){
-  panel.classList.toggle('open', open);
-  menuBtn.classList.toggle('open', open);
-  menuBtn.setAttribute('aria-expanded', open?'true':'false');
-  menuBtn.setAttribute('aria-label', open?'메뉴 닫기':'메뉴 열기');
-  menuBtn.textContent = open ? '✕ 닫기' : '☰ 메뉴';
-}
-menuBtn.onclick=()=>setMenu(!panel.classList.contains('open'));
+addEventListener('dblclick',()=>setView(param('view')||'iso'));
 
-function onResize(){
-  applyLayout();
-  if(bbox && !userMoved) setView(currentView); // 화면 회전/리사이즈 시 현재 시점 유지한 채 다시 프레이밍
-}
-addEventListener('resize', onResize);
-addEventListener('orientationchange', ()=>setTimeout(onResize,150));
-if(MOBILE_MQ.addEventListener) MOBILE_MQ.addEventListener('change', ()=>{ setMenu(false); onResize(); });
-
-addEventListener('dblclick',()=>setView(DEFAULT_VIEW));
+// 터치 더블탭 초기화 (두 손가락 제스처 중에는 무시)
+const activeTouches=new Set();
+let multiTouch=false, lastTap=0, lastX=0, lastY=0;
+renderer.domElement.addEventListener('pointerdown', e=>{
+  if(e.pointerType!=='touch') return;
+  activeTouches.add(e.pointerId);
+  if(activeTouches.size>1) multiTouch=true;
+});
+renderer.domElement.addEventListener('pointerup', e=>{
+  if(e.pointerType!=='touch') return;
+  activeTouches.delete(e.pointerId);
+  if(activeTouches.size>0) return;
+  const wasMulti=multiTouch; multiTouch=false;
+  if(wasMulti){ lastTap=0; return; }
+  const now=performance.now();
+  if(now-lastTap<350 && Math.hypot(e.clientX-lastX, e.clientY-lastY)<36){ setView(param('view')||'iso'); lastTap=0; }
+  else { lastTap=now; lastX=e.clientX; lastY=e.clientY; }
+});
+renderer.domElement.addEventListener('pointercancel', e=>{
+  if(e.pointerType!=='touch') return;
+  activeTouches.delete(e.pointerId);
+  if(activeTouches.size===0){ multiTouch=false; lastTap=0; }
+});
 
 const clock=new THREE.Clock();
+window.__viewerState=()=>({
+  ready:!!window.__viewerReady, clipOn, wireOn, xrayOn, edgesOn, axisOn, view:currentView,
+  clippingCount:meshes.filter(o=>o.material.clippingPlanes&&o.material.clippingPlanes.length).length,
+  visibleCount:meshes.filter(o=>o.visible).length,
+  camera:camera.position.toArray(), target:controls.target.toArray(),
+  sheetOpen:panel.classList.contains('open')
+});
 function tick(){
   requestAnimationFrame(tick);
   controls.update();
