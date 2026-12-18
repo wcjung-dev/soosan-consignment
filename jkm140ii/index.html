@@ -105,7 +105,9 @@ const originalMats=new Map();
 
 new GLTFLoader().load('JKM140II_final_web.glb', (gltf)=>{
   root=gltf.scene;
-  // trimesh GLB carries mm numbers; scale to metres for display scale
+  // trimesh GLB carries design coordinates (mm): X right, Y thickness, Z up.
+  // Rotate -90deg about X so design Z becomes glTF up (Y), then scale mm->m.
+  root.rotation.x=-Math.PI/2;
   root.scale.setScalar(0.001);
   root.updateMatrixWorld(true);
   scene.add(root);
@@ -199,15 +201,15 @@ function setView(name){
   if(!bbox) return;
   // model is Y-up in glTF after Z-up conversion: original (X,Y,Z)mm -> glTF (X, Z, -Y)
   const dirs={
-    iso:   new THREE.Vector3(1,0.8,1.15),
-    iso2:  new THREE.Vector3(-1,0.8,-1.15),
-    front: new THREE.Vector3(0,0,1).normalize(),  // looking along -Z(gltf) = front (design -Y)
-    right: new THREE.Vector3(1,0,0),
+    iso:   new THREE.Vector3(1.0,0.55,1.25),
+    iso2:  new THREE.Vector3(-1.0,0.55,-1.25),
+    front: new THREE.Vector3(0,0,1),      // camera at +Z(gltf) = design front (-Y)
+    right: new THREE.Vector3(1,0,0.0001),
     top:   new THREE.Vector3(0,1,0.0001),
     bottom:new THREE.Vector3(0,-1,0.0001),
   };
   let d=(dirs[name]||dirs.iso).clone().normalize();
-  const dist=radius/Math.tan(THREE.MathUtils.degToRad(38/2))*1.02;
+  const dist=radius/Math.tan(THREE.MathUtils.degToRad(38/2))*0.82;
   camera.position.copy(center).add(d.multiplyScalar(dist));
   camera.near=dist/100; camera.far=dist*100; camera.updateProjectionMatrix();
   controls.target.copy(center); controls.update();
