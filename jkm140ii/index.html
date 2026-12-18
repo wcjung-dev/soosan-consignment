@@ -35,7 +35,7 @@
   /* 모바일 전용 플로팅 바·메뉴 토글 (데스크톱에서는 숨김) */
   #viewbar{display:none}
   .sheet-handle{display:none}
-  @media (max-width: 768px){
+  @media (max-width: 768px), (max-height: 480px){
     :root{--safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px)}
     #hint{display:none}
     .only-desktop{display:none}
@@ -112,7 +112,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const PANEL_W=300;
-const MOBILE_MQ=window.matchMedia('(max-width: 768px)');
+const MOBILE_MQ=window.matchMedia('(max-width: 768px), (max-height: 480px)');
 const isMobile=()=>MOBILE_MQ.matches;
 
 const app=document.getElementById('app');
