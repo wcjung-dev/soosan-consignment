@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JKM_140-II 4파트 합본 3D 뷰어</title>
+<style>
+  html,body{margin:0;height:100%;background:#161a20;color:#e6e9ee;font-family:'Pretendard','Segoe UI',system-ui,sans-serif;overflow:hidden}
+  #app{position:fixed;inset:0}
+  canvas{display:block}
+  #panel{position:fixed;top:0;left:0;bottom:0;width:300px;background:rgba(20,24,30,.92);backdrop-filter:blur(6px);border-right:1px solid #2a323d;padding:14px 14px 18px;overflow-y:auto;box-sizing:border-box;font-size:13px}
+  #panel h1{font-size:15px;margin:0 0 2px;letter-spacing:.2px}
+  #panel .sub{color:#8b96a5;font-size:11.5px;margin-bottom:10px}
+  .views{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0 12px}
+  .views button,.toggles button{background:#242c37;color:#dfe5ec;border:1px solid #34404e;border-radius:6px;padding:6px 4px;font-size:12px;cursor:pointer}
+  .views button:hover,.toggles button:hover{background:#2f3a48}
+  .toggles{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}
+  .toggles button.on{background:#2b4f7a;border-color:#4d7fb5}
+  label.row{display:flex;align-items:center;gap:7px;padding:3px 2px;cursor:pointer;border-radius:4px}
+  label.row:hover{background:#222a34}
+  .sw{width:11px;height:11px;border-radius:2px;display:inline-block;border:1px solid rgba(255,255,255,.25)}
+  .grp{margin-top:8px;border-top:1px solid #28313d;padding-top:6px}
+  .grp>div.h{font-weight:600;color:#cfd8e3;margin-bottom:3px;display:flex;justify-content:space-between;align-items:center}
+  .grp .h small{color:#7f8b9a;font-weight:400}
+  details{margin:4px 0 0 4px}
+  details summary{cursor:pointer;color:#9fb0c3;font-size:12px;padding:2px 0}
+  #sliderRow{display:flex;align-items:center;gap:8px;margin:6px 0 4px;font-size:12px;color:#9fb0c3}
+  #sliderRow input[type=range]{flex:1}
+  input[type=range]{width:100%}
+  #hint{position:fixed;right:12px;bottom:10px;font-size:12px;color:#a7b3c2;background:rgba(20,24,30,.8);padding:6px 10px;border-radius:6px;border:1px solid #2a323d}
+  #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:15px;color:#cfd8e3;background:#161a20;z-index:10}
+  .small{font-size:11px;color:#7f8b9a;margin-top:10px;line-height:1.5}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="loading">3D 모델 불러오는 중…</div>
+<div id="panel">
+  <h1>JKM_140-II 합본 3D 뷰어</h1>
+  <div class="sub">투 실린더 크러셔 0.6급 · 4파트 합본 (260 솔리드)</div>
+  <div class="views">
+    <button data-view="iso">등각</button>
+    <button data-view="front">정면</button>
+    <button data-view="right">우측</button>
+    <button data-view="top">상면</button>
+    <button data-view="bottom">하면</button>
+    <button data-view="iso2">후면등각</button>
+  </div>
+  <div class="toggles">
+    <button id="btnWire">와이어프레임</button>
+    <button id="btnClip">단면 절단</button>
+    <button id="btnXray">반투명</button>
+    <button id="btnReset">전체 보기</button>
+  </div>
+  <div id="sliderRow" style="display:none">
+    <span id="clipLabel">단면 Y</span>
+    <input type="range" id="clipSlider" min="0" max="100" value="50">
+  </div>
+  <div class="toggles">
+    <button id="btnAxis">축 표시</button>
+    <button id="btnEdges">외곽선</button>
+  </div>
+  <div id="tree"></div>
+  <div class="small">좌드래그 회전 · 우드래그 이동 · 휠 확대 · 더블클릭 초기화<br>
+  파트 체크박스로 그룹/파트 표시 전환</div>
+</div>
+<div id="hint">SolidCraft 합본 · 좌표계 X 전면좌우 / Y 두께 / Z 상방 (mm)</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const app=document.getElementById('app');
+const renderer=new THREE.WebGLRenderer({antialias:true, preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth-300, innerHeight);
+renderer.localClippingEnabled=true;
+app.appendChild(renderer.domElement);
+renderer.domElement.style.position='absolute'; renderer.domElement.style.left='300px'; renderer.domElement.style.top='0';
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x161a20);
+const hemi=new THREE.HemisphereLight(0xffffff,0x30384a,1.15); scene.add(hemi);
+const dl=new THREE.DirectionalLight(0xffffff,1.7); dl.position.set(1800,-1500,2200); scene.add(dl);
+const dl2=new THREE.DirectionalLight(0xffffff,0.8); dl2.position.set(-1500,1400,-900); scene.add(dl2);
+const dl3=new THREE.DirectionalLight(0xffffff,0.5); dl3.position.set(500,1600,600); scene.add(dl3);
+
+const camera=new THREE.PerspectiveCamera(38, (innerWidth-300)/innerHeight, 1, 200000);
+const controls=new OrbitControls(camera, renderer.domElement);
+controls.enableDamping=true; controls.dampingFactor=0.08;
+
+const clipPlane=new THREE.Plane(new THREE.Vector3(0,0,-1), 1e9);
+let clipOn=false;
+let wireOn=false, xrayOn=false, edgesOn=false, axisOn=false;
+
+let root=null; const meshes=[]; let bbox=null, center=new THREE.Vector3(), radius=1000;
+const originalMats=new Map();
+
+new GLTFLoader().load('JKM140II_final_web.glb', (gltf)=>{
+  root=gltf.scene;
+  // trimesh GLB carries mm numbers; scale to metres for display scale
+  root.scale.setScalar(0.001);
+  root.updateMatrixWorld(true);
+  scene.add(root);
+  const box=new THREE.Box3().setFromObject(root);
+  bbox=box; box.getCenter(center); radius=box.getSize(new THREE.Vector3()).length()/2;
+
+  const vbox=new THREE.Box3().setFromObject(root.clone());
+  root.traverse(o=>{
+    if(o.isMesh){
+      o.material.side=THREE.DoubleSide;
+      // merge duplicate vertices not needed
+      meshes.push(o); originalMats.set(o, o.material);
+    }
+  });
+  buildTree();
+  setView(param('view')||'iso');
+  document.getElementById('loading').style.display='none';
+  window.__viewerReady=true;
+  window.__viewerInfo={meshes:meshes.length, center:center.toArray(), radius:radius};
+}, undefined, (e)=>{ document.getElementById('loading').textContent='GLB 로드 실패: '+e; });
+
+function param(k){ const u=new URLSearchParams(location.search); return u.get(k); }
+
+function groupOf(name){
+  if(name.startsWith('BODY_')) return 'BODY (테블릿 25파트)';
+  if(name.startsWith('BULK_')) return 'BULK CAP (테블릿 9파트)';
+  if(name.startsWith('JAW_R')) return 'JAW_R (루비 · 오른쪽 죠)';
+  if(name.startsWith('JAW_L')) return 'JAW_L (루비 · 왼쪽 죠 거울)';
+  if(name.startsWith('CYL_R')) return 'CYL_R (루비 · 실린더)';
+  if(name.startsWith('CYL_L')) return 'CYL_L (루비 · 실린더)';
+  if(name.startsWith('JSBI_470')) return 'JSBI_470 베어링 (마크 70바디)';
+  if(name.startsWith('06회전스톤')) return '06회전스톤 (무무1 43바디)';
+  if(name.includes('피니언')) return '06피니언기어 (마크)';
+  return '기타';
+}
+
+function basePart(name){ // strip per-instance suffix to group instances of same part
+  const m=name.match(/^(BODY_\d+[A-B]?|BULK_\d+)(_\d+[ab]?)?$/);
+  if(m) return m[1];
+  return name;
+}
+
+function buildTree(){
+  const groups={};
+  meshes.forEach(o=>{
+    const g=groupOf(o.name);
+    (groups[g]=groups[g]||[]).push(o);
+  });
+  const tree=document.getElementById('tree');
+  tree.innerHTML='';
+  Object.keys(groups).sort().forEach(g=>{
+    const items=groups[g];
+    const div=document.createElement('div'); div.className='grp';
+    const h=document.createElement('div'); h.className='h';
+    const lab=document.createElement('label'); lab.className='row';
+    const cb=document.createElement('input'); cb.type='checkbox'; cb.checked=true;
+    cb.onchange=()=>{ items.forEach(o=>o.visible=cb.checked); };
+    lab.appendChild(cb);
+    const sw=document.createElement('span'); sw.className='sw';
+    sw.style.background='#'+ (items[0].material.color?items[0].material.color.getHexString():'888888');
+    lab.appendChild(sw);
+    const t=document.createElement('span'); t.textContent=g; lab.appendChild(t);
+    const cnt=document.createElement('small'); cnt.textContent=items.length+' 바디';
+    h.appendChild(lab); h.appendChild(cnt); div.appendChild(h);
+    // per-part list
+    const byPart={};
+    items.forEach(o=>{ const b=basePart(o.name); (byPart[b]=byPart[b]||[]).push(o); });
+    const det=document.createElement('details');
+    const sum=document.createElement('summary'); sum.textContent='파트 목록 ('+Object.keys(byPart).length+')'; det.appendChild(sum);
+    Object.keys(byPart).sort().forEach(p=>{
+      const l=document.createElement('label'); l.className='row';
+      const c=document.createElement('input'); c.type='checkbox'; c.checked=true;
+      c.onchange=()=>{ byPart[p].forEach(o=>o.visible=c.checked); };
+      l.appendChild(c); const s=document.createElement('span'); s.textContent=p; l.appendChild(s);
+      det.appendChild(l);
+    });
+    div.appendChild(det);
+    tree.appendChild(div);
+  });
+}
+
+const VIEWS={
+  iso:   [1,-1.2,0.75],   // direction from center to camera (x, y, z) — z up in our data? see setView
+  iso2:  [-1,1.2,0.75],
+  front: [0,-1,0.0001],
+  right: [1,0,0.0001],
+  top:   [0,0,1],
+  bottom:[0,0,-1],
+};
+function setView(name){
+  if(!bbox) return;
+  // model is Y-up in glTF after Z-up conversion: original (X,Y,Z)mm -> glTF (X, Z, -Y)
+  const dirs={
+    iso:   new THREE.Vector3(1,0.8,1.15),
+    iso2:  new THREE.Vector3(-1,0.8,-1.15),
+    front: new THREE.Vector3(0,0,1).normalize(),  // looking along -Z(gltf) = front (design -Y)
+    right: new THREE.Vector3(1,0,0),
+    top:   new THREE.Vector3(0,1,0.0001),
+    bottom:new THREE.Vector3(0,-1,0.0001),
+  };
+  let d=(dirs[name]||dirs.iso).clone().normalize();
+  const dist=radius/Math.tan(THREE.MathUtils.degToRad(38/2))*1.02;
+  camera.position.copy(center).add(d.multiplyScalar(dist));
+  camera.near=dist/100; camera.far=dist*100; camera.updateProjectionMatrix();
+  controls.target.copy(center); controls.update();
+}
+
+document.querySelectorAll('.views button').forEach(b=>b.onclick=()=>setView(b.dataset.view));
+document.getElementById('btnReset').onclick=()=>{ setView(param('view')||'iso'); };
+
+document.getElementById('btnWire').onclick=(e)=>{
+  wireOn=!wireOn; e.target.classList.toggle('on',wireOn);
+  meshes.forEach(o=>{ o.material.wireframe=wireOn; });
+};
+document.getElementById('btnXray').onclick=(e)=>{
+  xrayOn=!xrayOn; e.target.classList.toggle('on',xrayOn);
+  meshes.forEach(o=>{ o.material.transparent=xrayOn; o.material.opacity=xrayOn?0.25:1.0; o.material.depthWrite=!xrayOn; o.material.needsUpdate=true; });
+};
+const sliderRow=document.getElementById('sliderRow'), slider=document.getElementById('clipSlider');
+document.getElementById('btnClip').onclick=(e)=>{
+  clipOn=!clipOn; e.target.classList.toggle('on',clipOn);
+  sliderRow.style.display=clipOn?'flex':'none';
+  applyClip();
+};
+slider.oninput=applyClip;
+function applyClip(){
+  if(!clipOn){ meshes.forEach(o=>{o.material.clippingPlanes=null; o.material.needsUpdate=true;}); return; }
+  const f=slider.value/100;
+  const zmin=center.z-radius, zmax=center.z+radius;
+  const z=zmin+(zmax-zmin)*f;
+  clipPlane.constant=-z;
+  meshes.forEach(o=>{ o.material.clippingPlanes=[clipPlane]; o.material.needsUpdate=true; });
+}
+
+// axis helper
+let axes=null;
+document.getElementById('btnAxis').onclick=(e)=>{
+  axisOn=!axisOn; e.target.classList.toggle('on',axisOn);
+  if(axisOn&&!axes){ axes=new THREE.AxesHelper(0.5*radius); scene.add(axes); }
+  if(axes) axes.visible=axisOn;
+};
+document.getElementById('btnEdges').onclick=(e)=>{
+  edgesOn=!edgesOn; e.target.classList.toggle('on',edgesOn);
+  meshes.forEach(o=>{
+    if(edgesOn && !o.userData.edges){
+      const eg=new THREE.EdgesGeometry(o.geometry, 28);
+      const ls=new THREE.LineSegments(eg, new THREE.LineBasicMaterial({color:0x20262e, transparent:true, opacity:0.55}));
+      o.add(ls); o.userData.edges=ls;
+    } else if(o.userData.edges){ o.userData.edges.visible=edgesOn; }
+  });
+};
+
+addEventListener('resize',()=>{
+  renderer.setSize(innerWidth-300,innerHeight);
+  camera.aspect=(innerWidth-300)/innerHeight; camera.updateProjectionMatrix();
+});
+addEventListener('dblclick',()=>setView(param('view')||'iso'));
+
+const clock=new THREE.Clock();
+function tick(){
+  requestAnimationFrame(tick);
+  controls.update();
+  renderer.render(scene,camera);
+  window.__frames=(window.__frames||0)+1;
+}
+tick();
+</script>
+</body>
+</html>
