@@ -40,8 +40,8 @@
     #hint{display:none}
     .only-desktop{display:none}
     .only-mobile{display:inline}
-    #viewbar{display:flex;position:fixed;top:calc(8px + var(--safe-t));left:8px;right:8px;z-index:30;gap:6px;align-items:center;pointer-events:none}
-    #viewbar .vbar{flex:1;min-width:0;display:flex;gap:5px;align-items:center;overflow-x:auto;scrollbar-width:none;pointer-events:auto;background:rgba(20,24,30,.8);backdrop-filter:blur(6px);border:1px solid #2a323d;border-radius:20px;padding:4px 6px;box-sizing:border-box}
+    #viewbar{display:flex;position:fixed;top:calc(8px + var(--safe-t));left:8px;right:8px;z-index:30;gap:6px;align-items:center;justify-content:space-between;pointer-events:none}
+    #viewbar .vbar{flex:0 1 auto;min-width:0;display:flex;gap:5px;align-items:center;overflow-x:auto;scrollbar-width:none;pointer-events:auto;background:rgba(20,24,30,.8);backdrop-filter:blur(6px);border:1px solid #2a323d;border-radius:20px;padding:4px 6px;box-sizing:border-box}
     #viewbar .vbar::-webkit-scrollbar{display:none}
     .vbar button{flex:0 0 auto;background:#242c37;color:#dfe5ec;border:1px solid #34404e;border-radius:14px;padding:6px 9px;font-size:11.5px;line-height:1.2;white-space:nowrap;cursor:pointer}
     .vbar button:active{background:#2f3a48}
